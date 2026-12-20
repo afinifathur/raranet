@@ -1,0 +1,64 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    container_name: ${COMPOSE_PROJECT_NAME:-raranet}-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - raranet_storage:/var/www/html/storage
+    networks:
+      - raranet_internal
+      - shared_network
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/fpm-ping SCRIPT_FILENAME=/fpm-ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: nginx
+    container_name: ${COMPOSE_PROJECT_NAME:-raranet}-nginx
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_HOST:-127.0.0.1}:${APP_HTTP_PORT:-8088}:80"
+    networks:
+      - raranet_internal
+      - shared_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/up || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  raranet_storage:
+    name: raranet_storage
+
+networks:
+  raranet_internal:
+    driver: bridge
+  shared_network:
+    external: true
+    name: ${DOCKER_SHARED_NETWORK:?Set DOCKER_SHARED_NETWORK in .env to your existing shared Docker network}
