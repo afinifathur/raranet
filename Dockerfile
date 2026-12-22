@@ -95,7 +95,7 @@ CMD ["php-fpm"]
 # ==============================================================================
 # Stage 4: Nginx Static + FastCGI Proxy
 # ==============================================================================
-FROM nginx:1.27-alpine AS nginx
+FROM nginx:stable-alpine AS nginx
 
 ENV TZ=Asia/Jakarta
 
