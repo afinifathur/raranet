@@ -16,11 +16,13 @@
       x-data="{
           email: '{{ old('email', '') }}',
           password: '',
-          showPassword: false,
-          fillAccount(email, role) {
+          showPassword: false
+          @if (app()->environment(['local', 'development']))
+          , fillAccount(email, role) {
               this.email = email;
               this.password = 'password123';
           }
+          @endif
       }">
 
     <!-- Top decorative accent -->
@@ -155,6 +157,7 @@
                 </div>
             </form>
 
+            @if (app()->environment(['local', 'development']))
             <!-- Quick Testing & Development Credential Box -->
             <div class="mt-6 pt-5 border-t border-slate-100">
                 <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2 text-center">
@@ -185,6 +188,7 @@
                     Password dev: <code class="font-mono text-slate-600 bg-slate-100 px-1 py-0.5 rounded">password123</code>
                 </div>
             </div>
+            @endif
 
         </div>
 

@@ -135,4 +135,41 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/login');
     }
+
+    public function test_login_screen_hides_dev_accounts_and_password_in_production(): void
+    {
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+
+        try {
+            $response = $this->get('/login');
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+
+        $response->assertStatus(200);
+        $response->assertDontSee('Akun Pengembangan');
+        $response->assertDontSee('sohib@rara.net');
+        $response->assertDontSee('admin@rara.net');
+        $response->assertDontSee('password123');
+        $response->assertDontSee('fillAccount');
+    }
+
+    public function test_login_screen_displays_dev_accounts_in_local_environment(): void
+    {
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'local';
+
+        try {
+            $response = $this->get('/login');
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+
+        $response->assertStatus(200);
+        $response->assertSee('Akun Pengembangan');
+        $response->assertSee('sohib@rara.net');
+        $response->assertSee('admin@rara.net');
+        $response->assertSee('fillAccount');
+    }
 }
