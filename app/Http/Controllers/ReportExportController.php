@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ReportFilterRequest;
+use App\Services\ReportExportService;
+use App\Services\ReportQueryService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ReportExportController extends Controller
+{
+    public function __construct(
+        protected ReportExportService $exportService,
+        protected ReportQueryService $queryService
+    ) {}
+
+    public function exportXlsx(ReportFilterRequest $request): StreamedResponse
+    {
+        Gate::authorize('reports.view');
+
+        $validated = $request->validated();
+        $tab = $validated['tab'];
+        $regionId = isset($validated['region_id']) ? (int) $validated['region_id'] : null;
+        $regionLabel = $this->exportService->resolveRegionLabel($regionId);
+
+        if ($tab === 'receivables') {
+            $period = $validated['receivables_scope'] === 'period' ? ($validated['period'] ?: null) : null;
+
+            return $this->exportService->streamReceivablesXlsx($period, $regionId, $regionLabel);
+        }
+
+        if ($tab === 'collection') {
+            $period = $validated['period'] ?: null;
+            $status = $validated['status'] ?? 'OPEN';
+
+            return $this->exportService->streamCollectionXlsx($period, $regionId, $status, $regionLabel);
+        }
+
+        return $this->exportService->streamReceiptsXlsx(
+            $validated['date_from'],
+            $validated['date_to'],
+            $regionId,
+            $regionLabel
+        );
+    }
+
+    public function exportPdf(ReportFilterRequest $request): StreamedResponse|RedirectResponse
+    {
+        Gate::authorize('reports.view');
+
+        $validated = $request->validated();
+        $tab = $validated['tab'];
+        $regionId = isset($validated['region_id']) ? (int) $validated['region_id'] : null;
+        $regionLabel = $this->exportService->resolveRegionLabel($regionId);
+
+        if ($tab === 'receivables') {
+            $period = $validated['receivables_scope'] === 'period' ? ($validated['period'] ?: null) : null;
+
+            return $this->exportService->streamReceivablesPdf($period, $regionId, $regionLabel);
+        }
+
+        if ($tab === 'collection') {
+            $period = $validated['period'] ?: null;
+            $status = $validated['status'] ?? 'OPEN';
+
+            if ($regionId === null || $period === null) {
+                return redirect()
+                    ->route('reports.index', $request->query())
+                    ->with('warning', 'Untuk mencetak PDF daftar penagihan lapangan, pilih Wilayah dan Periode terlebih dahulu (atau gunakan Export XLSX untuk seluruh wilayah).');
+            }
+
+            $summary = $this->queryService->getCollectionSummary($period, $regionId, $status);
+            if ($summary['invoice_count'] > ReportExportService::MAX_COLLECTION_PDF_ROWS) {
+                return redirect()
+                    ->route('reports.index', $request->query())
+                    ->with('warning', 'Jumlah baris melebihi batas aman cetak PDF ('.ReportExportService::MAX_COLLECTION_PDF_ROWS.' baris). Silakan gunakan filter status atau Export XLSX.');
+            }
+
+            return $this->exportService->streamCollectionPdf($period, $regionId, $status, $regionLabel);
+        }
+
+        return $this->exportService->streamReceiptsPdf(
+            $validated['date_from'],
+            $validated['date_to'],
+            $regionId,
+            $regionLabel
+        );
+    }
+}

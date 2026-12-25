@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ReportFilterRequest;
+use App\Models\Region;
 use App\Services\ReportQueryService;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class ReportController extends Controller
@@ -13,33 +15,75 @@ class ReportController extends Controller
         protected ReportQueryService $reportQueryService
     ) {}
 
-    public function index(Request $request): View
+    public function index(ReportFilterRequest $request): View
     {
-        $tab = $request->query('tab', 'monthly'); // monthly, daily, region
+        Gate::authorize('reports.view');
 
-        $year = (int) $request->query('year', now()->year);
-        $dailyStart = $request->query('daily_start', now()->startOfMonth()->toDateString());
-        $dailyEnd = $request->query('daily_end', now()->endOfMonth()->toDateString());
-        $regionStart = $request->query('region_start', now()->startOfMonth()->toDateString());
-        $regionEnd = $request->query('region_end', now()->endOfMonth()->toDateString());
+        $validated = $request->validated();
+        $tab = $validated['tab'];
+        $mode = $validated['mode'] ?? 'daily';
+        $year = (int) $validated['year'];
+        $dateFrom = $validated['date_from'];
+        $dateTo = $validated['date_to'];
+        $receivablesScope = $validated['receivables_scope'];
+        $period = $validated['period'] ?: now('Asia/Jakarta')->format('Y-m');
+        $regionId = isset($validated['region_id']) ? (int) $validated['region_id'] : null;
+        $status = $validated['status'] ?? 'OPEN';
 
-        $monthlyRecap = $this->reportQueryService->getMonthlyRecap($year);
-        $dailyRecap = $this->reportQueryService->getDailyRecap($dailyStart, $dailyEnd);
-        $regionRecap = $this->reportQueryService->getRegionRecap(
-            Carbon::parse($regionStart),
-            Carbon::parse($regionEnd)
-        );
+        $regions = Region::orderBy('name')->get();
+
+        // Execute ONLY the active tab's queries
+        $receiptsSummary = null;
+        $monthlyRecap = collect();
+        $dailyRecap = collect();
+        $regionRecap = collect();
+        $receivablesReport = null;
+        $collectionSummary = null;
+        $collectionRows = null;
+
+        if ($tab === 'receipts') {
+            $receiptsSummary = $this->reportQueryService->getReceiptsSummary($dateFrom, $dateTo, $regionId);
+
+            if ($mode === 'monthly') {
+                $monthlyRecap = $this->reportQueryService->getMonthlyRecap($year, $regionId);
+            } elseif ($mode === 'region') {
+                $regionRecap = $this->reportQueryService->getRegionRecap(
+                    Carbon::parse($dateFrom, 'Asia/Jakarta'),
+                    Carbon::parse($dateTo, 'Asia/Jakarta'),
+                    $regionId
+                );
+            } else {
+                $dailyRecap = $this->reportQueryService->getDailyRecap($dateFrom, $dateTo, $regionId);
+            }
+        } elseif ($tab === 'receivables') {
+            $targetPeriod = $receivablesScope === 'period' ? $period : null;
+            $receivablesReport = $this->reportQueryService->getReceivablesReport($targetPeriod, $regionId);
+        } elseif ($tab === 'collection') {
+            $collectionSummary = $this->reportQueryService->getCollectionSummary($period, $regionId, $status);
+            $collectionRows = $this->reportQueryService
+                ->buildCollectionQuery($period, $regionId, $status)
+                ->paginate(20)
+                ->withQueryString();
+        }
 
         return view('reports.index', compact(
             'tab',
+            'mode',
             'year',
-            'dailyStart',
-            'dailyEnd',
-            'regionStart',
-            'regionEnd',
+            'dateFrom',
+            'dateTo',
+            'receivablesScope',
+            'period',
+            'regionId',
+            'status',
+            'regions',
+            'receiptsSummary',
             'monthlyRecap',
             'dailyRecap',
-            'regionRecap'
+            'regionRecap',
+            'receivablesReport',
+            'collectionSummary',
+            'collectionRows'
         ));
     }
 }
