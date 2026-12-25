@@ -1,3 +1,36 @@
+@php
+    $exportParams = match ($tab) {
+        'receivables' => array_filter([
+            'tab' => 'receivables',
+            'receivables_scope' => $receivablesScope,
+            'period' => $receivablesScope === 'period' ? $period : null,
+            'region_id' => $regionId,
+        ], static fn ($v) => $v !== null && $v !== ''),
+        'collection' => array_filter([
+            'tab' => 'collection',
+            'period' => $period,
+            'region_id' => $regionId,
+            'status' => $status,
+        ], static fn ($v) => $v !== null && $v !== ''),
+        default => $mode === 'monthly'
+            ? array_filter([
+                'tab' => 'receipts',
+                'mode' => 'monthly',
+                'year' => $year,
+                'region_id' => $regionId,
+            ], static fn ($v) => $v !== null && $v !== '')
+            : array_filter([
+                'tab' => 'receipts',
+                'mode' => $mode,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'region_id' => $regionId,
+            ], static fn ($v) => $v !== null && $v !== ''),
+    };
+
+    $collectionPdfDisabled = $tab === 'collection' && $regionId === null;
+@endphp
+
 <x-layouts.app title="Rekap & Laporan">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
@@ -8,6 +41,43 @@
             <p class="text-sm text-slate-500 mt-1">
                 Laporan penerimaan kas, piutang tagihan, dan daftar penagihan lapangan
             </p>
+        </div>
+
+        <div class="flex flex-col items-start sm:items-end gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('reports.export.xlsx', $exportParams) }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>Export XLSX</span>
+                </a>
+
+                @if ($collectionPdfDisabled)
+                    <button type="button"
+                            disabled
+                            title="Pilih wilayah terlebih dahulu untuk mencetak PDF."
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-200 text-slate-400 text-xs font-semibold rounded-xl cursor-not-allowed">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>Cetak PDF Lapangan</span>
+                    </button>
+                @else
+                    <a href="{{ route('reports.export.pdf', $exportParams) }}"
+                       class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>{{ $tab === 'collection' ? 'Cetak PDF Lapangan' : 'Export PDF' }}</span>
+                    </a>
+                @endif
+            </div>
+            @if ($collectionPdfDisabled)
+                <p class="text-[11px] text-amber-600 font-medium">
+                    Pilih wilayah terlebih dahulu untuk mencetak PDF.
+                </p>
+            @endif
         </div>
     </div>
 
@@ -58,17 +128,6 @@
                     <a href="{{ route('reports.index', ['tab' => 'receipts', 'mode' => 'region', 'date_from' => $dateFrom, 'date_to' => $dateTo, 'region_id' => $regionId]) }}"
                        class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors {{ $mode === 'region' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800' }}">
                         Rekap Per Wilayah
-                    </a>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('reports.export.xlsx', ['tab' => 'receipts', 'date_from' => $dateFrom, 'date_to' => $dateTo, 'region_id' => $regionId]) }}"
-                       class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors">
-                        <span>Export XLSX</span>
-                    </a>
-                    <a href="{{ route('reports.export.pdf', ['tab' => 'receipts', 'date_from' => $dateFrom, 'date_to' => $dateTo, 'region_id' => $regionId]) }}"
-                       class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors">
-                        <span>Export PDF</span>
                     </a>
                 </div>
             </div>
@@ -262,17 +321,6 @@
                     Terapkan
                 </button>
             </form>
-
-            <div class="flex items-center gap-2">
-                <a href="{{ route('reports.export.xlsx', ['tab' => 'receivables', 'receivables_scope' => $receivablesScope, 'period' => $period, 'region_id' => $regionId]) }}"
-                   class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors">
-                    <span>Export XLSX</span>
-                </a>
-                <a href="{{ route('reports.export.pdf', ['tab' => 'receivables', 'receivables_scope' => $receivablesScope, 'period' => $period, 'region_id' => $regionId]) }}"
-                   class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors">
-                    <span>Export PDF</span>
-                </a>
-            </div>
         </div>
 
         <!-- KPI Cards -->
@@ -396,17 +444,6 @@
                         Terapkan
                     </button>
                 </form>
-
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('reports.export.xlsx', ['tab' => 'collection', 'period' => $period, 'region_id' => $regionId, 'status' => $status]) }}"
-                       class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors">
-                        <span>Export XLSX</span>
-                    </a>
-                    <a href="{{ route('reports.export.pdf', ['tab' => 'collection', 'period' => $period, 'region_id' => $regionId, 'status' => $status]) }}"
-                       class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors">
-                        <span>Cetak PDF Lapangan</span>
-                    </a>
-                </div>
             </div>
             <p class="text-[11px] text-slate-400">
                 Untuk cetak PDF lapangan, pilih Wilayah &amp; Periode terlebih dahulu (maksimal 500 baris per cetak). Gunakan Export XLSX untuk seluruh wilayah tanpa batas baris.

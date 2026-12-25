@@ -42,17 +42,18 @@ class ReportController extends Controller
         $collectionRows = null;
 
         if ($tab === 'receipts') {
-            $receiptsSummary = $this->reportQueryService->getReceiptsSummary($dateFrom, $dateTo, $regionId);
-
             if ($mode === 'monthly') {
+                $receiptsSummary = $this->reportQueryService->getReceiptsSummary("{$year}-01-01", "{$year}-12-31", $regionId);
                 $monthlyRecap = $this->reportQueryService->getMonthlyRecap($year, $regionId);
             } elseif ($mode === 'region') {
+                $receiptsSummary = $this->reportQueryService->getReceiptsSummary($dateFrom, $dateTo, $regionId);
                 $regionRecap = $this->reportQueryService->getRegionRecap(
                     Carbon::parse($dateFrom, 'Asia/Jakarta'),
                     Carbon::parse($dateTo, 'Asia/Jakarta'),
                     $regionId
                 );
             } else {
+                $receiptsSummary = $this->reportQueryService->getReceiptsSummary($dateFrom, $dateTo, $regionId);
                 $dailyRecap = $this->reportQueryService->getDailyRecap($dateFrom, $dateTo, $regionId);
             }
         } elseif ($tab === 'receivables') {

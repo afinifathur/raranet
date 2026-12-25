@@ -324,4 +324,109 @@ class Stage2AReportingAndCollectionTest extends TestCase
         $content = $xlsxRes->streamedContent();
         $this->assertNotEmpty($content);
     }
+
+    public function test_monthly_receipts_export_uses_full_selected_year_and_region_filter(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $regionA = Region::factory()->create(['name' => 'Wilayah 2025 A']);
+        $regionB = Region::factory()->create(['name' => 'Wilayah 2025 B']);
+
+        $custA = Customer::factory()->create(['region_id' => $regionA->id, 'name' => 'Pelanggan A 2025']);
+        $custB = Customer::factory()->create(['region_id' => $regionB->id, 'name' => 'Pelanggan B 2025']);
+
+        $billA2025 = Billing::factory()->create(['customer_id' => $custA->id, 'billing_period' => '2025-05-01', 'amount_due' => 100000]);
+        $billA2026 = Billing::factory()->create(['customer_id' => $custA->id, 'billing_period' => '2026-01-01', 'amount_due' => 250000]);
+        $billB2025 = Billing::factory()->create(['customer_id' => $custB->id, 'billing_period' => '2025-06-01', 'amount_due' => 175000]);
+
+        Payment::factory()->create([
+            'billing_id' => $billA2025->id,
+            'amount' => 100000,
+            'method' => PaymentMethod::CASH,
+            'paid_at' => '2025-05-10 10:00:00',
+            'recorded_by' => $owner->id,
+        ]);
+        Payment::factory()->create([
+            'billing_id' => $billA2026->id,
+            'amount' => 250000,
+            'method' => PaymentMethod::TRANSFER,
+            'paid_at' => '2026-01-15 10:00:00',
+            'recorded_by' => $owner->id,
+        ]);
+        Payment::factory()->create([
+            'billing_id' => $billB2025->id,
+            'amount' => 175000,
+            'method' => PaymentMethod::CASH,
+            'paid_at' => '2025-06-12 10:00:00',
+            'recorded_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner);
+
+        // 1. UI header export links on mode=monthly&year=2025 carry mode=monthly, year=2025, region_id
+        $pageRes = $this->get('/reports?tab=receipts&mode=monthly&year=2025&region_id='.$regionA->id);
+        $pageRes->assertStatus(200);
+        $pageRes->assertSee('reports/export/xlsx?tab=receipts&amp;mode=monthly&amp;year=2025&amp;region_id='.$regionA->id, false);
+        $pageRes->assertSee('reports/export/pdf?tab=receipts&amp;mode=monthly&amp;year=2025&amp;region_id='.$regionA->id, false);
+
+        // 2. XLSX export exports 2025-01-01..2025-12-31 for regionA only (100,000)
+        $xlsxRes = $this->get('/reports/export/xlsx?tab=receipts&mode=monthly&year=2025&region_id='.$regionA->id);
+        $xlsxRes->assertStatus(200);
+
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'raranet_monthly_').'.xlsx';
+        file_put_contents($tmpXlsx, $xlsxRes->streamedContent());
+
+        try {
+            $reader = new Reader;
+            $reader->open($tmpXlsx);
+            $allCells = [];
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    foreach ($row->toArray() as $val) {
+                        $allCells[] = (string) $val;
+                    }
+                }
+            }
+            $reader->close();
+
+            $joined = implode('|', $allCells);
+            $this->assertStringContainsString('2025-01-01 s/d 2025-12-31', $joined);
+            $this->assertStringContainsString('Pelanggan A 2025', $joined);
+            $this->assertStringNotContainsString('Pelanggan B 2025', $joined);
+            $this->assertContains('100000', $allCells);
+            $this->assertNotContains('250000', $allCells);
+        } finally {
+            @unlink($tmpXlsx);
+        }
+
+        // 3. PDF export with same monthly params returns valid PDF
+        $pdfRes = $this->get('/reports/export/pdf?tab=receipts&mode=monthly&year=2025&region_id='.$regionA->id);
+        $pdfRes->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $pdfRes->streamedContent());
+
+        // 4. Daily/custom date mode has zero regression
+        $dailyPage = $this->get('/reports?tab=receipts&mode=daily&date_from=2026-01-01&date_to=2026-01-31&region_id='.$regionA->id);
+        $dailyPage->assertStatus(200);
+        $dailyPage->assertSee('reports/export/xlsx?tab=receipts&amp;mode=daily&amp;date_from=2026-01-01&amp;date_to=2026-01-31&amp;region_id='.$regionA->id, false);
+    }
+
+    public function test_collection_pdf_button_is_disabled_without_region_and_enabled_with_region(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $region = Region::factory()->create(['name' => 'Krajan UI']);
+        $this->actingAs($owner);
+
+        // Without region_id: disabled button + helper text, XLSX link still active
+        $noRegion = $this->get('/reports?tab=collection&period=2026-10&status=OPEN');
+        $noRegion->assertStatus(200);
+        $noRegion->assertSee('Pilih wilayah terlebih dahulu untuk mencetak PDF.');
+        $noRegion->assertSee('disabled');
+        $noRegion->assertSee('reports/export/xlsx?tab=collection&amp;period=2026-10&amp;status=OPEN', false);
+        $noRegion->assertDontSee('reports/export/pdf?tab=collection', false);
+
+        // With region_id: active PDF link, helper text hidden
+        $withRegion = $this->get('/reports?tab=collection&period=2026-10&region_id='.$region->id.'&status=OPEN');
+        $withRegion->assertStatus(200);
+        $withRegion->assertDontSee('Pilih wilayah terlebih dahulu untuk mencetak PDF.');
+        $withRegion->assertSee('reports/export/pdf?tab=collection&amp;period=2026-10&amp;region_id='.$region->id.'&amp;status=OPEN', false);
+    }
 }

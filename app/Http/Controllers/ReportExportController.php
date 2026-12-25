@@ -38,9 +38,11 @@ class ReportExportController extends Controller
             return $this->exportService->streamCollectionXlsx($period, $regionId, $status, $regionLabel);
         }
 
+        [$dateFrom, $dateTo] = $this->resolveReceiptsDateRange($validated);
+
         return $this->exportService->streamReceiptsXlsx(
-            $validated['date_from'],
-            $validated['date_to'],
+            $dateFrom,
+            $dateTo,
             $regionId,
             $regionLabel
         );
@@ -81,11 +83,30 @@ class ReportExportController extends Controller
             return $this->exportService->streamCollectionPdf($period, $regionId, $status, $regionLabel);
         }
 
+        [$dateFrom, $dateTo] = $this->resolveReceiptsDateRange($validated);
+
         return $this->exportService->streamReceiptsPdf(
-            $validated['date_from'],
-            $validated['date_to'],
+            $dateFrom,
+            $dateTo,
             $regionId,
             $regionLabel
         );
+    }
+
+    /**
+     * Resolve receipt export date range: full year when mode=monthly, otherwise custom date_from..date_to.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{0: string, 1: string}
+     */
+    private function resolveReceiptsDateRange(array $validated): array
+    {
+        if (($validated['mode'] ?? 'daily') === 'monthly') {
+            $year = (int) $validated['year'];
+
+            return ["{$year}-01-01", "{$year}-12-31"];
+        }
+
+        return [$validated['date_from'], $validated['date_to']];
     }
 }
