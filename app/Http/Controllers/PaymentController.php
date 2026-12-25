@@ -52,6 +52,7 @@ class PaymentController extends Controller
 
         // Totals for the filtered query using SQL aggregation
         $summary = (clone $query)
+            ->reorder()
             ->selectRaw('
                 COUNT(*) as total_count,
                 COALESCE(SUM(amount), 0) as total_collected,
