@@ -47,7 +47,7 @@ class CustomerController extends Controller
 
         $customers = $query->latest('id')->paginate(12)->withQueryString();
 
-        $regions = Region::orderBy('name')->get();
+        $regions = Region::ordered()->get();
         $packages = Package::orderBy('name')->get();
         $statuses = CustomerStatus::cases();
 
@@ -70,7 +70,7 @@ class CustomerController extends Controller
 
     public function create(): View
     {
-        $regions = Region::orderBy('name')->get();
+        $regions = Region::ordered()->get();
         $packages = Package::where('is_active', true)->orderBy('price')->get();
 
         return view('customers.create', compact('regions', 'packages'));
@@ -97,7 +97,7 @@ class CustomerController extends Controller
 
     public function edit(Customer $customer): View
     {
-        $regions = Region::orderBy('name')->get();
+        $regions = Region::ordered()->get();
         $packages = Package::orderBy('price')->get();
 
         return view('customers.edit', compact('customer', 'regions', 'packages'));

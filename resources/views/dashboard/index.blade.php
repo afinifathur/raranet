@@ -3,7 +3,12 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Selamat Datang, {{ auth()->user()?->name ?? 'Pengguna' }}
+                @php
+                    $roleGreeting = auth()->user()?->isOwner()
+                        ? 'Owner'
+                        : (auth()->user()?->isAdmin() ? 'Admin' : (auth()->user()?->role?->label() ?? 'Pengguna'));
+                @endphp
+                Selamat Datang, {{ $roleGreeting }}
             </h1>
             <p class="text-sm text-slate-500 mt-1">
                 Ringkasan operasional dan keuangan WiFi Rara.Net periode <span class="font-semibold text-slate-800">{{ $targetPeriod->translatedFormat('F Y') }}</span>
@@ -77,8 +82,8 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         
         <!-- Main Revenue Chart (2 Columns on desktop) -->
-        <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                     <h2 class="text-base font-semibold text-slate-900 tracking-tight">Tren Pendapatan</h2>
                     <p class="text-xs text-slate-400 mt-0.5">Pendapatan kas vs transfer 6 bulan terakhir</p>
@@ -94,7 +99,7 @@
             </div>
 
             <!-- Canvas Container with Alpine chart init -->
-            <div class="relative h-64 sm:h-72 w-full" 
+            <div class="relative w-full h-[240px] sm:h-[300px] lg:flex-1 lg:min-h-[290px]" 
                  x-data="{
                     chartData: {{ json_encode($chartData) }},
                     init() {
@@ -109,6 +114,9 @@
                                         data: this.chartData.map(d => d.cash),
                                         backgroundColor: '#2563eb',
                                         borderRadius: 6,
+                                        maxBarThickness: 44,
+                                        categoryPercentage: 0.65,
+                                        barPercentage: 0.85,
                                         stack: 'combined'
                                     },
                                     {
@@ -116,6 +124,9 @@
                                         data: this.chartData.map(d => d.transfer),
                                         backgroundColor: '#818cf8',
                                         borderRadius: 6,
+                                        maxBarThickness: 44,
+                                        categoryPercentage: 0.65,
+                                        barPercentage: 0.85,
                                         stack: 'combined'
                                     }
                                 ]
@@ -123,6 +134,9 @@
                             options: {
                                 responsive: true,
                                 maintainAspectRatio: false,
+                                layout: {
+                                    padding: { top: 4, right: 4, bottom: 0, left: 0 }
+                                },
                                 plugins: {
                                     legend: { display: false },
                                     tooltip: {
@@ -132,11 +146,20 @@
                                     }
                                 },
                                 scales: {
-                                    x: { grid: { display: false } },
+                                    x: {
+                                        grid: { display: false },
+                                        border: { display: false }
+                                    },
                                     y: {
                                         beginAtZero: true,
+                                        border: { display: false },
+                                        grid: { color: 'rgba(148, 163, 184, 0.15)' },
                                         ticks: {
-                                            callback: (val) => 'Rp ' + (val >= 1000000 ? (val/1000000).toFixed(1) + 'jt' : (val/1000) + 'k')
+                                            maxTicksLimit: 6,
+                                            callback: (val) => {
+                                                if (val === 0) return 'Rp 0';
+                                                return 'Rp ' + (val >= 1000000 ? (val / 1000000).toFixed(1) + 'jt' : (val / 1000) + 'k');
+                                            }
                                         }
                                     }
                                 }

@@ -63,7 +63,7 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $regions = Region::orderBy('name')->get();
+        $regions = Region::ordered()->get();
 
         return view('dashboard.index', compact(
             'metrics',

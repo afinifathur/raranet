@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\BillingCalendarController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PlaceholderModuleController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportExportController;
@@ -31,8 +33,15 @@ Route::middleware('auth')->group(function () {
 
     // Billings (Operational: OWNER & ADMIN)
     Route::get('/billings', [BillingController::class, 'index'])->name('billings.index');
+    Route::get('/billings/export-collection', [BillingController::class, 'exportCollection'])->name('billings.export-collection');
     Route::post('/billings/generate', [BillingController::class, 'generateBatch'])->name('billings.generate');
+    Route::post('/billings/{billing}/open-whatsapp', [BillingController::class, 'openWhatsapp'])->name('billings.open-whatsapp');
+    Route::patch('/billings/{billing}/wa-contact', [BillingController::class, 'toggleWaContact'])->name('billings.wa-contact');
     Route::get('/billings/{billing}', [BillingController::class, 'show'])->name('billings.show');
+
+    // Billing Calendar (Operational: OWNER & ADMIN)
+    Route::get('/billing-calendar', [BillingCalendarController::class, 'index'])->name('billing-calendar.index');
+    Route::get('/billing-calendar/day', [BillingCalendarController::class, 'day'])->name('billing-calendar.day');
 
     // Payments (Operational: OWNER & ADMIN)
     Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
@@ -42,6 +51,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export/xlsx', [ReportExportController::class, 'exportXlsx'])->name('reports.export.xlsx');
     Route::get('/reports/export/pdf', [ReportExportController::class, 'exportPdf'])->name('reports.export.pdf');
+
+    // Placeholder Modules (OWNER & ADMIN)
+    Route::get('/employees', [PlaceholderModuleController::class, 'employees'])->name('employees.index');
+    Route::get('/inventories', [PlaceholderModuleController::class, 'inventories'])->name('inventories.index');
 
     // Owner-Only Management Routes
     Route::middleware('role:OWNER')->group(function () {
@@ -53,6 +66,7 @@ Route::middleware('auth')->group(function () {
 
         // Regions
         Route::resource('regions', RegionController::class)->only(['index', 'store', 'update']);
+        Route::patch('/regions/{region}/move', [RegionController::class, 'move'])->name('regions.move');
 
         // Users
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);

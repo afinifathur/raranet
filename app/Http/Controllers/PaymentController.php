@@ -66,7 +66,7 @@ class PaymentController extends Controller
         $totalCash = (float) ($summary->total_cash ?? 0);
         $totalTransfer = (float) ($summary->total_transfer ?? 0);
 
-        $regions = Region::orderBy('name')->get();
+        $regions = Region::ordered()->get();
         $methods = PaymentMethod::cases();
 
         return view('payments.index', compact(

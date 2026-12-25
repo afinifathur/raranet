@@ -30,7 +30,7 @@ class ReportController extends Controller
         $regionId = isset($validated['region_id']) ? (int) $validated['region_id'] : null;
         $status = $validated['status'] ?? 'OPEN';
 
-        $regions = Region::orderBy('name')->get();
+        $regions = Region::ordered()->get();
 
         // Execute ONLY the active tab's queries
         $receiptsSummary = null;

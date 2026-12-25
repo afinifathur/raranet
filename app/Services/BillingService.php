@@ -47,8 +47,8 @@ class BillingService
         $discountAmount = max(0.0, $discount);
         $amountDue = max(0.0, $packagePrice - $discountAmount);
 
-        // Compute due_date based on customer's billing_day, capping to month's last day
-        $dueDay = min((int) $customer->billing_day, $periodDate->daysInMonth);
+        // Compute due_date based on customer's billing_day, clamping to [1, daysInMonth]
+        $dueDay = max(1, min((int) $customer->billing_day, $periodDate->daysInMonth));
         $dueDate = $periodDate->copy()->setDay($dueDay)->toDateString();
 
         return Billing::create([

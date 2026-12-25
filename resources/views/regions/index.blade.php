@@ -29,49 +29,85 @@
             </button>
         </div>
 
-        <!-- Regions Table & Grid -->
+        <!-- Regions Table -->
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden mb-6">
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm text-slate-600">
-                    <thead class="bg-slate-50/75 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                    <thead class="bg-slate-50/90 text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200/80">
                         <tr>
-                            <th class="px-5 py-3">Nama Wilayah / Area</th>
-                            <th class="px-5 py-3 text-center">Pelanggan Aktif</th>
-                            <th class="px-5 py-3 text-center">Total Terdaftar</th>
-                            <th class="px-5 py-3 text-right">Aksi</th>
+                            <th class="px-4 py-2.5 w-16 text-center">No.</th>
+                            <th class="px-4 py-2.5">Nama Wilayah / Area</th>
+                            <th class="px-4 py-2.5 text-right">Pelanggan Aktif</th>
+                            <th class="px-4 py-2.5 text-right">Total Terdaftar</th>
+                            <th class="px-4 py-2.5 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($regions as $region)
-                            <tr class="hover:bg-slate-50/50 transition-colors">
-                                <td class="px-5 py-4 whitespace-nowrap">
+                            <tr class="hover:bg-slate-50/70 transition-colors">
+                                <td class="px-4 py-2.5 whitespace-nowrap text-center">
+                                    <span class="inline-flex items-center justify-center min-w-[28px] h-7 px-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs tabular-nums">
+                                        {{ $region->sort_order }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 whitespace-nowrap">
                                     <div class="font-bold text-slate-900 text-sm">
                                         {{ $region->name }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4 whitespace-nowrap text-center">
-                                    <span class="inline-flex items-center gap-1 font-semibold text-xs px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200/60">
+                                <td class="px-4 py-2.5 whitespace-nowrap text-right">
+                                    <span class="inline-flex items-center gap-1 font-semibold text-xs px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200/70 tabular-nums">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        {{ $region->active_customers_count }} Aktif
+                                        {{ $region->active_customers_count }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-4 whitespace-nowrap text-center text-xs text-slate-500 font-medium">
+                                <td class="px-4 py-2.5 whitespace-nowrap text-right text-xs text-slate-500 font-medium tabular-nums">
                                     {{ $region->total_customers_count }} Pelanggan
                                 </td>
-                                <td class="px-5 py-4 whitespace-nowrap text-right">
-                                    <button type="button" 
-                                            @click="openEdit({{ json_encode($region) }})"
-                                            class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                                        </svg>
-                                        <span>Edit</span>
-                                    </button>
+                                <td class="px-4 py-2.5 whitespace-nowrap text-right">
+                                    <div class="inline-flex items-center justify-end gap-1">
+                                        <form method="POST" action="{{ route('regions.move', $region) }}" class="inline-block">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="direction" value="up">
+                                            <button type="submit"
+                                                    @disabled($loop->first)
+                                                    title="Naikkan urutan"
+                                                    class="p-1.5 rounded-lg border border-slate-200/80 text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+                                                </svg>
+                                            </button>
+                                        </form>
+
+                                        <form method="POST" action="{{ route('regions.move', $region) }}" class="inline-block">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="direction" value="down">
+                                            <button type="submit"
+                                                    @disabled($loop->last)
+                                                    title="Turunkan urutan"
+                                                    class="p-1.5 rounded-lg border border-slate-200/80 text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </button>
+                                        </form>
+
+                                        <button type="button" 
+                                                @click="openEdit({{ json_encode($region) }})"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors ml-1">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                            </svg>
+                                            <span>Edit</span>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="px-5 py-12 text-center text-slate-400">
+                                <td colspan="5" class="px-5 py-12 text-center text-slate-400">
                                     <x-empty-state 
                                         title="Belum ada wilayah" 
                                         description="Tambahkan wilayah pertama Anda untuk mengelompokkan pelanggan." />

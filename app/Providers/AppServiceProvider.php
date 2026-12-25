@@ -48,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('customers.update', $operationalCheck);
         Gate::define('billings.view', $operationalCheck);
         Gate::define('billings.generate', $operationalCheck);
+        Gate::define('billings.wa_track', $operationalCheck);
         Gate::define('payments.view', $operationalCheck);
         Gate::define('payments.create', $operationalCheck);
         Gate::define('reports.view', $operationalCheck);

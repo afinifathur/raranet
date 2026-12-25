@@ -22,6 +22,8 @@ class Billing extends Model
         'discount',
         'amount_due',
         'status',
+        'wa_contacted_at',
+        'wa_contacted_by',
     ];
 
     protected function casts(): array
@@ -33,6 +35,7 @@ class Billing extends Model
             'discount' => 'decimal:2',
             'amount_due' => 'decimal:2',
             'status' => BillingStatus::class,
+            'wa_contacted_at' => 'datetime',
         ];
     }
 
@@ -44,6 +47,16 @@ class Billing extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function waContactedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'wa_contacted_by');
+    }
+
+    public function isWaContacted(): bool
+    {
+        return $this->wa_contacted_at !== null;
     }
 
     /**

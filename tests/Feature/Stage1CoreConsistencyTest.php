@@ -29,14 +29,16 @@ class Stage1CoreConsistencyTest extends TestCase
         $this->actingAs($owner)
             ->get('/dashboard')
             ->assertStatus(200)
-            ->assertSee('Selamat Datang, Pak Sohib')
-            ->assertDontSee('Selamat Datang, Admin');
+            ->assertSee('Selamat Datang, Owner')
+            ->assertDontSee('Selamat Datang, Admin')
+            ->assertDontSee('Selamat Datang, Pak Sohib');
 
         $this->actingAs($admin)
             ->get('/dashboard')
             ->assertStatus(200)
-            ->assertSee('Selamat Datang, Mbak Rina')
-            ->assertDontSee('Selamat Datang, Admin');
+            ->assertSee('Selamat Datang, Admin')
+            ->assertDontSee('Selamat Datang, Owner')
+            ->assertDontSee('Selamat Datang, Mbak Rina');
     }
 
     public function test_dashboard_recent_payments_subtitle_reflects_actual_count(): void
