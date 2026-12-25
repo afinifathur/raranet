@@ -10,6 +10,7 @@ use App\Models\Package;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class BillingService
@@ -27,14 +28,16 @@ class BillingService
 
         // Check if billing already exists for this period
         $existingBilling = Billing::where('customer_id', $customer->id)
-            ->whereDate('billing_period', $periodDate->toDateString())
+            ->whereDate('billing_period', $periodString)
             ->first();
 
         if ($existingBilling) {
             return $existingBilling;
         }
 
-        $package = Package::find($customer->package_id);
+        $package = $customer->relationLoaded('package')
+            ? $customer->package
+            : Package::find($customer->package_id);
 
         if (! $package) {
             throw new InvalidArgumentException("Customer [{$customer->id}] has no valid package assigned.");
@@ -66,17 +69,52 @@ class BillingService
      */
     public function generateMonthlyBillings(CarbonInterface|string $period): Collection
     {
-        $activeCustomers = Customer::with('package')
-            ->where('status', CustomerStatus::ACTIVE)
-            ->get();
+        return $this->generateMonthlyBillingsWithSummary($period)['billings'];
+    }
 
-        $generated = new Collection();
+    /**
+     * Generate monthly billings inside a transaction and return summary counts.
+     *
+     * @return array{created: int, existing: int, failed: int, billings: Collection<int, Billing>}
+     */
+    public function generateMonthlyBillingsWithSummary(CarbonInterface|string $period): array
+    {
+        $periodDate = Carbon::parse($period)->startOfMonth();
+        $periodString = $periodDate->toDateString();
 
-        foreach ($activeCustomers as $customer) {
-            $billing = $this->generateForCustomer($customer, $period);
-            $generated->push($billing);
-        }
+        return DB::transaction(function () use ($periodDate, $periodString): array {
+            $activeCustomers = Customer::with('package')
+                ->where('status', CustomerStatus::ACTIVE)
+                ->get();
 
-        return $generated;
+            $existingMap = Billing::whereDate('billing_period', $periodString)
+                ->whereIn('customer_id', $activeCustomers->pluck('id'))
+                ->get()
+                ->keyBy('customer_id');
+
+            $generated = new Collection;
+            $createdCount = 0;
+            $existingCount = 0;
+
+            foreach ($activeCustomers as $customer) {
+                if ($existingMap->has($customer->id)) {
+                    $generated->push($existingMap->get($customer->id));
+                    $existingCount++;
+
+                    continue;
+                }
+
+                $billing = $this->generateForCustomer($customer, $periodDate);
+                $generated->push($billing);
+                $createdCount++;
+            }
+
+            return [
+                'created' => $createdCount,
+                'existing' => $existingCount,
+                'failed' => 0,
+                'billings' => $generated,
+            ];
+        });
     }
 }

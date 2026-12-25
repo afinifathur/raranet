@@ -3,7 +3,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Selamat Datang, Admin
+                Selamat Datang, {{ auth()->user()?->name ?? 'Pengguna' }}
             </h1>
             <p class="text-sm text-slate-500 mt-1">
                 Ringkasan operasional dan keuangan WiFi Rara.Net periode <span class="font-semibold text-slate-800">{{ $targetPeriod->translatedFormat('F Y') }}</span>
@@ -39,7 +39,7 @@
         <x-stat-card 
             title="Tagihan Terlambat"
             :value="$metrics['billings']['overdue']"
-            subtitle="Jatuh tempo terlewat"
+            subtitle="Semua periode · jatuh tempo terlewat"
             color="rose">
             <x-slot:icon>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -51,7 +51,7 @@
         <x-stat-card 
             title="Tagihan Lunas"
             :value="$metrics['billings']['paid']"
-            :subtitle="$metrics['billings']['unpaid'] . ' belum bayar'"
+            :subtitle="'Periode ini · ' . $metrics['billings']['unpaid'] . ' belum bayar'"
             color="blue">
             <x-slot:icon>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,9 +61,9 @@
         </x-stat-card>
 
         <x-stat-card 
-            title="Pendapatan Bulan Ini"
+            :title="'Pendapatan ' . $targetPeriod->translatedFormat('F Y')"
             :value="'Rp ' . number_format($metrics['revenue']['total'], 0, ',', '.')"
-            :subtitle="'Sisa piutang: Rp ' . number_format($metrics['revenue']['outstanding'], 0, ',', '.')"
+            :subtitle="'Total piutang aktif: Rp ' . number_format($metrics['revenue']['outstanding'], 0, ',', '.')"
             color="emerald">
             <x-slot:icon>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -214,7 +214,13 @@
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
                 <h2 class="text-base font-semibold text-slate-900 tracking-tight">Pembayaran Terbaru</h2>
-                <p class="text-xs text-slate-400 mt-0.5">5 transaksi pembayaran yang baru saja dicatat</p>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    @if($recentPayments->isEmpty())
+                        Belum ada transaksi pembayaran yang tercatat
+                    @else
+                        Menampilkan {{ $recentPayments->count() }} transaksi pembayaran terbaru
+                    @endif
+                </p>
             </div>
             <a href="{{ route('payments.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700">
                 Lihat Semua Pembayaran &rarr;

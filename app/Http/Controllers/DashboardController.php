@@ -26,10 +26,11 @@ class DashboardController extends Controller
 
         $metrics = $this->dashboardQueryService->getMetrics($targetPeriod);
 
-        // 6-month revenue chart data
+        // 6-month revenue chart data (anchored to startOfMonth to avoid day 29-31 overflow)
         $chartData = [];
+        $anchorMonth = now()->startOfMonth();
         for ($i = 5; $i >= 0; $i--) {
-            $month = now()->subMonths($i);
+            $month = $anchorMonth->copy()->subMonths($i);
             $start = $month->copy()->startOfMonth();
             $end = $month->copy()->endOfMonth();
 

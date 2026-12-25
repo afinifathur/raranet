@@ -47,7 +47,7 @@ class FrontendRoutesTest extends TestCase
 
         $response = $this->get('/dashboard');
         $response->assertStatus(200);
-        $response->assertSee('Selamat Datang, Admin');
+        $response->assertSee('Selamat Datang, '.$this->admin->name);
         $response->assertSee('Pelanggan Aktif');
         $response->assertSee('Tagihan Terlambat');
     }

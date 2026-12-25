@@ -50,13 +50,20 @@ class PaymentController extends Controller
 
         $payments = $query->latest('paid_at')->paginate(15)->withQueryString();
 
-        // Totals for the filtered query (without pagination limit)
-        $summaryQuery = clone $query;
-        $allFiltered = $summaryQuery->get();
-        $totalCollected = $allFiltered->sum('amount');
-        $totalCash = $allFiltered->where('method', PaymentMethod::CASH)->sum('amount');
-        $totalTransfer = $allFiltered->where('method', PaymentMethod::TRANSFER)->sum('amount');
-        $totalCount = $allFiltered->count();
+        // Totals for the filtered query using SQL aggregation
+        $summary = (clone $query)
+            ->selectRaw('
+                COUNT(*) as total_count,
+                COALESCE(SUM(amount), 0) as total_collected,
+                COALESCE(SUM(CASE WHEN method = ? THEN amount ELSE 0 END), 0) as total_cash,
+                COALESCE(SUM(CASE WHEN method = ? THEN amount ELSE 0 END), 0) as total_transfer
+            ', [PaymentMethod::CASH->value, PaymentMethod::TRANSFER->value])
+            ->first();
+
+        $totalCount = (int) ($summary->total_count ?? 0);
+        $totalCollected = (float) ($summary->total_collected ?? 0);
+        $totalCash = (float) ($summary->total_cash ?? 0);
+        $totalTransfer = (float) ($summary->total_transfer ?? 0);
 
         $regions = Region::orderBy('name')->get();
         $methods = PaymentMethod::cases();
@@ -93,7 +100,7 @@ class PaymentController extends Controller
             paidAt: $request->validated('paid_at')
         );
 
-        $formattedAmount = 'Rp ' . number_format($payment->amount, 0, ',', '.');
+        $formattedAmount = 'Rp '.number_format($payment->amount, 0, ',', '.');
         $customerName = $billing->customer->name ?? 'Pelanggan';
 
         return back()->with('success', "Pembayaran {$formattedAmount} untuk {$customerName} berhasil disimpan.");

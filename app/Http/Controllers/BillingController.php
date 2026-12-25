@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BillingStatus;
+use App\Http\Requests\GenerateBillingBatchRequest;
 use App\Models\Billing;
+use App\Models\Payment;
 use App\Models\Region;
 use App\Services\BillingService;
 use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class BillingController extends Controller
@@ -58,20 +61,41 @@ class BillingController extends Controller
         // Attach WhatsApp URLs
         $billings->getCollection()->transform(function (Billing $b) {
             $b->whatsapp_url = $this->whatsAppService->generateReminderUrl($b);
+
             return $b;
         });
 
-        // Compute summary counts for this target period
-        $allPeriodBillings = Billing::whereDate('billing_period', $periodString)->get();
-        $totalCount = $allPeriodBillings->count();
-        $paidCount = $allPeriodBillings->where('status', BillingStatus::PAID)->count();
-        $unpaidCount = $allPeriodBillings->where('status', BillingStatus::UNPAID)->count();
-        $partialCount = $allPeriodBillings->where('status', BillingStatus::PARTIAL)->count();
-        $overdueCount = $allPeriodBillings->filter(fn (Billing $b) => $b->isOverdue())->count();
+        // Compute summary counts for this target period using SQL aggregation
+        $todayString = Carbon::today()->toDateString();
+        $summary = Billing::whereDate('billing_period', $periodString)
+            ->selectRaw('
+                COUNT(*) as total_count,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as paid_count,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as unpaid_count,
+                COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as partial_count,
+                COALESCE(SUM(CASE WHEN status != ? AND DATE(due_date) < ? THEN 1 ELSE 0 END), 0) as overdue_count,
+                COALESCE(SUM(amount_due), 0) as total_amount_due
+            ', [
+                BillingStatus::PAID->value,
+                BillingStatus::UNPAID->value,
+                BillingStatus::PARTIAL->value,
+                BillingStatus::PAID->value,
+                $todayString,
+            ])
+            ->first();
 
-        $totalAmountDue = $allPeriodBillings->sum('amount_due');
-        $totalPaidAmount = $allPeriodBillings->sum(fn (Billing $b) => $b->total_paid);
-        $totalOutstanding = max(0, $totalAmountDue - $totalPaidAmount);
+        $totalCount = (int) ($summary->total_count ?? 0);
+        $paidCount = (int) ($summary->paid_count ?? 0);
+        $unpaidCount = (int) ($summary->unpaid_count ?? 0);
+        $partialCount = (int) ($summary->partial_count ?? 0);
+        $overdueCount = (int) ($summary->overdue_count ?? 0);
+        $totalAmountDue = (float) ($summary->total_amount_due ?? 0);
+
+        $totalPaidAmount = (float) Payment::whereHas(
+            'billing',
+            fn ($q) => $q->whereDate('billing_period', $periodString)
+        )->sum('amount');
+        $totalOutstanding = max(0.0, $totalAmountDue - $totalPaidAmount);
 
         $regions = Region::orderBy('name')->get();
 
@@ -94,17 +118,29 @@ class BillingController extends Controller
         ));
     }
 
-    public function generateBatch(Request $request): RedirectResponse
+    public function generateBatch(GenerateBillingBatchRequest $request): RedirectResponse
     {
-        $periodInput = $request->input('period', now()->format('Y-m'));
-        $targetPeriod = Carbon::parse($periodInput)->startOfMonth();
-
-        $generated = $this->billingService->generateMonthlyBillings($targetPeriod);
-        $count = $generated->count();
+        $periodInput = $request->validated('period');
+        $targetPeriod = Carbon::createFromFormat('Y-m', $periodInput)->startOfMonth();
         $monthName = $targetPeriod->translatedFormat('F Y');
 
+        try {
+            $summary = $this->billingService->generateMonthlyBillingsWithSummary($targetPeriod);
+        } catch (\Throwable $e) {
+            Log::error('Batch billing generation failed', [
+                'period' => $periodInput,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect()->route('billings.index', ['period' => $periodInput])
+                ->with('error', "Gagal memproses tagihan periode {$monthName}. Seluruh proses dibatalkan.");
+        }
+
         return redirect()->route('billings.index', ['period' => $periodInput])
-            ->with('success', "Berhasil memproses {$count} tagihan untuk periode {$monthName}.");
+            ->with(
+                'success',
+                "Proses tagihan {$monthName}: {$summary['created']} dibuat, {$summary['existing']} sudah tersedia, {$summary['failed']} gagal."
+            );
     }
 
     public function show(Billing $billing): View
